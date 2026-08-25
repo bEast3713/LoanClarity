@@ -155,7 +155,6 @@ export async function GET(req: Request) {
         model: "gemini-3.6-flash",
         contents: prompt,
         config: {
-          tools: [{ googleSearch: {} }],
           responseMimeType: "application/json",
           responseSchema: {
             type: Type.ARRAY,
