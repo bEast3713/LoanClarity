@@ -1,4 +1,4 @@
--- Seed data for hackathon demo (LoanClarity)
+-- Seed data for LoanClarity
 
 -- Colleges
 insert into public.colleges (id, name, nirf_rank, state, type, website, updated_at)

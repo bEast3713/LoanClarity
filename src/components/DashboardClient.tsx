@@ -83,6 +83,22 @@ export function DashboardClient({
     });
   }, [cost, inflation]);
 
+  const displayTotals = useMemo(() => {
+    if (!cost) return { totals: {}, totalCost: 0 };
+    if (!inflation) return { totals: cost.totals, totalCost: cost.total_cost };
+    
+    const sums = displayRows.reduce((acc, r) => {
+      acc.tuition += r.tuition_fee || 0;
+      acc.hostel += r.hostel_fee || 0;
+      acc.exam += r.exam_fee || 0;
+      acc.misc += r.misc_fee || 0;
+      return acc;
+    }, { tuition: 0, hostel: 0, exam: 0, misc: 0 });
+
+    const totalCost = sums.tuition + sums.hostel + sums.exam + sums.misc;
+    return { totals: sums as Record<string, number>, totalCost };
+  }, [cost, inflation, displayRows]);
+
   const collegeId =
     cost?.college_id ??
     (initial.college.startsWith("id:") ? initial.college.slice(3) : null);
@@ -131,8 +147,8 @@ export function DashboardClient({
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">
             <CostSummaryCard
-              totalCost={cost.total_cost}
-              totals={cost.totals}
+              totalCost={displayTotals.totalCost}
+              totals={displayTotals.totals}
               updatedAt={cost.updated_at}
             />
 
@@ -142,7 +158,7 @@ export function DashboardClient({
               onToggleInflation={() => setInflation((v) => !v)}
             />
 
-            <EMISimulator totalCost={cost.total_cost} />
+            <EMISimulator totalCost={displayTotals.totalCost} />
 
             <SchemeCards state={initial.state} />
           </div>
@@ -153,7 +169,7 @@ export function DashboardClient({
                 college_name: title,
                 course: initial.course,
                 state: initial.state,
-                total_cost: cost.total_cost,
+                total_cost: displayTotals.totalCost,
               }}
             />
           </div>

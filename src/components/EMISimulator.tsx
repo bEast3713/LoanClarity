@@ -28,6 +28,7 @@ export function EMISimulator({ totalCost }: { totalCost: number }) {
   const [rate, setRate] = useState<number>(10.5);
   const [includeMoratorium, setIncludeMoratorium] = useState<boolean>(true);
   const [emi, setEmi] = useState<EmiRes | null>(null);
+  const [loadingEmi, setLoadingEmi] = useState(false);
 
   const selectedBank = useMemo(
     () => banks.find((b) => b.id === bankId) ?? null,
@@ -59,13 +60,17 @@ export function EMISimulator({ totalCost }: { totalCost: number }) {
   useEffect(() => {
     let cancelled = false;
     async function calc() {
+      setLoadingEmi(true);
       const mor = includeMoratorium ? selectedBank?.moratorium_months ?? 0 : 0;
       const res = await fetch(
         `/api/emi?amount=${amount}&rate=${rate}&tenure=${tenureYears}&moratorium=${mor}`,
         { cache: "no-store" },
       );
       const json = (await res.json()) as EmiRes;
-      if (!cancelled) setEmi(json);
+      if (!cancelled) {
+        setEmi(json);
+        setLoadingEmi(false);
+      }
     }
     void calc();
     return () => {
@@ -187,7 +192,7 @@ export function EMISimulator({ totalCost }: { totalCost: number }) {
           <div className="text-xs text-zinc-500 dark:text-zinc-400">
             Monthly EMI
           </div>
-          <div className="mt-1 text-lg font-semibold">
+          <div className={`mt-1 text-lg font-semibold transition-opacity ${loadingEmi ? "opacity-40" : "opacity-100"}`}>
             {emi ? formatINR(emi.monthly_emi) : "—"}
           </div>
         </div>
@@ -195,7 +200,7 @@ export function EMISimulator({ totalCost }: { totalCost: number }) {
           <div className="text-xs text-zinc-500 dark:text-zinc-400">
             Total interest
           </div>
-          <div className="mt-1 text-lg font-semibold">
+          <div className={`mt-1 text-lg font-semibold transition-opacity ${loadingEmi ? "opacity-40" : "opacity-100"}`}>
             {emi ? formatINR(emi.total_interest) : "—"}
           </div>
         </div>
@@ -203,14 +208,14 @@ export function EMISimulator({ totalCost }: { totalCost: number }) {
           <div className="text-xs text-zinc-500 dark:text-zinc-400">
             Total payable
           </div>
-          <div className="mt-1 text-lg font-semibold">
+          <div className={`mt-1 text-lg font-semibold transition-opacity ${loadingEmi ? "opacity-40" : "opacity-100"}`}>
             {emi ? formatINR(emi.total_payable) : "—"}
           </div>
         </div>
       </div>
 
       {includeMoratorium && emi ? (
-        <div className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
+        <div className={`mt-3 text-xs text-zinc-500 dark:text-zinc-400 transition-opacity ${loadingEmi ? "opacity-40" : "opacity-100"}`}>
           Moratorium simple interest estimate:{" "}
           <span className="font-medium">{formatINR(emi.moratorium_interest)}</span>
         </div>

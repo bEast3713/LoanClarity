@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
 
 type ChatMsg = { role: "user" | "assistant"; content: string };
 
@@ -70,7 +71,9 @@ export function AIChatWidget({
         setMessages((prev) => {
           const next = [...prev];
           const last = next[next.length - 1];
-          if (last?.role === "assistant") last.content = acc;
+          if (last?.role === "assistant") {
+            next[next.length - 1] = { ...last, content: acc };
+          }
           return next;
         });
         bottomRef.current?.scrollIntoView({ block: "end" });
@@ -80,7 +83,7 @@ export function AIChatWidget({
         const next = [...prev];
         const last = next[next.length - 1];
         if (last?.role === "assistant") {
-          last.content = e instanceof Error ? e.message : "Chat failed";
+          next[next.length - 1] = { ...last, content: e instanceof Error ? e.message : "Chat failed" };
         } else {
           next.push({
             role: "assistant",
@@ -114,7 +117,13 @@ export function AIChatWidget({
                 : "mr-auto w-[92%] rounded-2xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-800 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
             }
           >
-            {m.content}
+            {m.role === "assistant" ? (
+              <div className="prose prose-sm prose-zinc dark:prose-invert max-w-none">
+                <ReactMarkdown>{m.content}</ReactMarkdown>
+              </div>
+            ) : (
+              m.content
+            )}
           </div>
         ))}
         <div ref={bottomRef} />

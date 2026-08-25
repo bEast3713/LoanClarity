@@ -1,4 +1,4 @@
-## LoanClarity (Hackathon Prototype)
+## LoanClarity
 
 STEM Education Loan Transparency Platform.
 

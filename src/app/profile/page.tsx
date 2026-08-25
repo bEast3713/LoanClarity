@@ -21,7 +21,7 @@ export default function ProfilePage() {
         <main className="mt-10 space-y-3">
           <h1 className="text-2xl font-semibold tracking-tight">Profile (optional)</h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-300">
-            This hackathon prototype doesn’t implement Supabase Auth yet. If you want, we can
+            This application currently relies on session-less interactions. If you want, we can
             add Google OAuth + saved comparisons here.
           </p>
         </main>

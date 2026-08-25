@@ -21,7 +21,7 @@ export default function AlertsPage() {
         <main className="mt-10 space-y-4">
           <h1 className="text-2xl font-semibold tracking-tight">Alerts</h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-300">
-            For the hackathon prototype, alerts are set from the dashboard (click{" "}
+            Alerts are managed directly from the dashboard (click{" "}
             <span className="font-medium">Set alert</span>). That flow stores a subscription
             in Supabase and triggers an n8n webhook (if configured).
           </p>

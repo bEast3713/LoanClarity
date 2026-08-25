@@ -57,7 +57,7 @@ export async function POST(req: Request) {
   }
 
   const model = client.getGenerativeModel({
-    model: "gemini-2.5-flash-lite",
+    model: "gemini-flash-lite-latest",
     systemInstruction: buildSystemPrompt({
       college_name: college_name ?? "Unknown college",
       college_type,
@@ -68,17 +68,17 @@ export async function POST(req: Request) {
     }),
   });
 
-  const historyText = (chat_history ?? [])
-    .slice(-8)
-    .map((h) => `${h.role === "user" ? "User" : "Assistant"}: ${h.content}`)
-    .join("\n");
+  const contents = (chat_history ?? []).slice(-8).map((h) => ({
+    role: h.role === "user" ? "user" : "model",
+    parts: [{ text: h.content }],
+  }));
 
-  const prompt =
-    historyText.length > 0
-      ? `${historyText}\nUser: ${message}\nAssistant:`
-      : `User: ${message}\nAssistant:`;
+  contents.push({
+    role: "user",
+    parts: [{ text: message }],
+  });
 
-  const result = await model.generateContentStream(prompt);
+  const result = await model.generateContentStream({ contents });
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({

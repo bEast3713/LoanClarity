@@ -26,7 +26,7 @@ export async function POST(req: Request) {
 
   const { email, phone, college_id, course, notify_via } = parsed.data;
 
-  // Allow hackathon demo even before Supabase is configured.
+  // Allow fallback testing if Supabase is not configured.
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
     const webhook = await triggerN8nWebhook({
       kind: "alert_subscription",

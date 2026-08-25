@@ -70,7 +70,7 @@ export default function Home() {
         </main>
 
         <footer className="mt-14 text-xs text-zinc-500 dark:text-zinc-400">
-          Prototype for hackathon demo. Not financial advice.
+          Not financial advice. Please verify exact fees with the institution.
         </footer>
       </div>
     </div>
