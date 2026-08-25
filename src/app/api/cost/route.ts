@@ -152,7 +152,7 @@ export async function GET(req: Request) {
       const prompt = `Search the internet for the exact fee structure of ${courseInput} at ${college.startsWith("name:") ? college.slice(5) : collegeInputStr(college)}. Find the yearly fees for exactly 4 years. Break it down into tuition, hostel, exam, and misc fees. If a specific fee type isn't found, estimate it reasonably or combine it into tuition/misc. Return exactly 4 years of data as a JSON array matching the schema.`;
 
       const response = await ai.models.generateContent({
-        model: "gemini-2.0-flash",
+        model: "gemini-3.6-flash",
         contents: prompt,
         config: {
           tools: [{ googleSearch: {} }],

@@ -87,7 +87,7 @@ export async function GET() {
       const prompt = `Search the internet for the exact latest education loan interest rates in India for these 5 major banks: SBI Scholar Loan, Axis Bank Education Loan, HDFC Credila, Canara Bank Vidya Turant, and Punjab National Bank. Find their minimum interest rate, maximum interest rate, standard processing fee (in INR), maximum loan amount (in INR), and standard moratorium months. Return the data as a JSON array matching the schema.`;
 
       const response = await ai.models.generateContent({
-        model: "gemini-2.0-flash",
+        model: "gemini-3.6-flash",
         contents: prompt,
         config: {
           tools: [{ googleSearch: {} }],
