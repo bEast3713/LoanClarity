@@ -94,53 +94,48 @@ export async function GET(req: Request) {
     collegeId = data?.id ?? null;
   }
 
-  if (!collegeId) {
-    return NextResponse.json(
-      { error: "College not found. Try selecting from autocomplete." },
-      { status: 404 },
-    );
-  }
-
   const courseInput = course.trim();
   const courseNormalized = courseInput.replace(/\s+/g, " ");
 
-  async function loadFees(opts: { match: "eq" | "ilike"; value: string }) {
-    const q = supabase
-      .from("course_fees")
-      .select("year,tuition_fee,hostel_fee,exam_fee,misc_fee,updated_at")
-      .eq("college_id", collegeId!)
-      .order("year", { ascending: true });
-    return opts.match === "eq"
-      ? await q.eq("course", opts.value)
-      : await q.ilike("course", opts.value);
+  let rows: any[] | null = null;
+  let feeErr: any = null;
+
+  if (collegeId) {
+    async function loadFees(opts: { match: "eq" | "ilike"; value: string }) {
+      const q = supabase
+        .from("course_fees")
+        .select("year,tuition_fee,hostel_fee,exam_fee,misc_fee,updated_at")
+        .eq("college_id", collegeId!)
+        .order("year", { ascending: true });
+      return opts.match === "eq"
+        ? await q.eq("course", opts.value)
+        : await q.ilike("course", opts.value);
+    }
+
+    // 1) Try exact match first
+    const res1 = await loadFees({ match: "eq", value: courseInput });
+    rows = res1.data;
+    feeErr = res1.error;
+
+    // 2) If that fails, try case-insensitive match
+    if (!feeErr && (rows ?? []).length === 0) {
+      const res2 = await loadFees({ match: "ilike", value: courseInput });
+      rows = res2.data;
+      feeErr = res2.error;
+    }
+
+    // 3) If still empty, try whitespace-normalized match
+    if (!feeErr && (rows ?? []).length === 0 && courseNormalized !== courseInput) {
+      const res3 = await loadFees({ match: "ilike", value: courseNormalized });
+      rows = res3.data;
+      feeErr = res3.error;
+    }
+
+    if (feeErr) return NextResponse.json({ error: feeErr.message }, { status: 500 });
   }
-
-  // 1) Try exact match first (fast, uses index)
-  let { data: rows, error: feeErr } = await loadFees({
-    match: "eq",
-    value: courseInput,
-  });
-
-  // 2) If that fails, try case-insensitive match (handles "b.tech cse" vs "B.Tech CSE")
-  if (!feeErr && (rows ?? []).length === 0) {
-    ({ data: rows, error: feeErr } = await loadFees({
-      match: "ilike",
-      value: courseInput,
-    }));
-  }
-
-  // 3) If still empty, try whitespace-normalized match (handles accidental double spaces)
-  if (!feeErr && (rows ?? []).length === 0 && courseNormalized !== courseInput) {
-    ({ data: rows, error: feeErr } = await loadFees({
-      match: "ilike",
-      value: courseNormalized,
-    }));
-  }
-
-  if (feeErr) return NextResponse.json({ error: feeErr.message }, { status: 500 });
 
   const safeRows: FeeRow[] = (rows ?? []) as FeeRow[];
-  if (safeRows.length === 0) {
+  if (safeRows.length === 0 || !collegeId) {
     // Attempt Live AI Search Grounding Fallback
     const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
     if (!apiKey) {
