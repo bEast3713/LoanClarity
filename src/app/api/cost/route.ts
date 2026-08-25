@@ -141,34 +141,79 @@ export async function GET(req: Request) {
 
   const safeRows: FeeRow[] = (rows ?? []) as FeeRow[];
   if (safeRows.length === 0) {
-    const { data: available, error: availErr } = await supabase
-      .from("course_fees")
-      .select("course")
-      .eq("college_id", collegeId)
-      .order("course", { ascending: true });
-    if (availErr) {
-      return NextResponse.json({ error: availErr.message }, { status: 500 });
+    // Attempt Live AI Search Grounding Fallback
+    const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: "No fee data found in database, and GOOGLE_GEMINI_API_KEY is missing for live search." },
+        { status: 404 }
+      );
     }
-    const availableCourses = Array.from(
-      new Set((available ?? []).map((r) => (r as { course: string }).course).filter(Boolean)),
-    );
 
-    return NextResponse.json(
-      {
-        error:
-          availableCourses.length > 0
-            ? "No fee data for that exact course name at this college."
-            : "No fee data for this college yet (course_fees is empty).",
-        details: {
-          college_id: collegeId,
-          requested_course: courseInput,
-          available_courses: availableCourses,
-          hint:
-            "Insert rows into public.course_fees for this college_id + course + year, or make sure your course string matches exactly (e.g. 'B.Tech CSE').",
+    try {
+      const { GoogleGenAI, Type } = await import("@google/genai");
+      const ai = new GoogleGenAI({ apiKey });
+
+      const prompt = `Search the internet for the exact fee structure of ${courseInput} at ${college.startsWith("name:") ? college.slice(5) : collegeInputStr(college)}. Find the yearly fees for exactly 4 years. Break it down into tuition, hostel, exam, and misc fees. If a specific fee type isn't found, estimate it reasonably or combine it into tuition/misc. Return exactly 4 years of data as a JSON array matching the schema.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-2.0-flash",
+        contents: prompt,
+        config: {
+          tools: [{ googleSearch: {} }],
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.ARRAY,
+            description: "An array of exactly 4 objects representing the 4-year fee structure.",
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                year: { type: Type.INTEGER, description: "Year number (1 to 4)" },
+                tuition_fee: { type: Type.INTEGER },
+                hostel_fee: { type: Type.INTEGER },
+                exam_fee: { type: Type.INTEGER },
+                misc_fee: { type: Type.INTEGER },
+              },
+              required: ["year", "tuition_fee", "hostel_fee", "exam_fee", "misc_fee"],
+            }
+          }
+        }
+      });
+
+      const generatedText = response.text;
+      if (!generatedText) throw new Error("No response from AI");
+      const aiRows = JSON.parse(generatedText) as FeeRow[];
+
+      const totals = aiRows.reduce(
+        (acc, r) => {
+          acc.tuition = sumSafe(acc.tuition, r.tuition_fee);
+          acc.hostel = sumSafe(acc.hostel, r.hostel_fee);
+          acc.exam = sumSafe(acc.exam, r.exam_fee);
+          acc.misc = sumSafe(acc.misc, r.misc_fee);
+          return acc;
         },
-      },
-      { status: 404 },
-    );
+        { tuition: 0, hostel: 0, exam: 0, misc: 0 },
+      );
+
+      const total_cost = totals.tuition + totals.hostel + totals.exam + totals.misc;
+
+      return NextResponse.json({
+        college_id: collegeId ?? "ai-generated",
+        course: courseInput,
+        updated_at: new Date().toISOString(),
+        rows: aiRows,
+        totals,
+        total_cost,
+        source: "Live AI Search"
+      });
+
+    } catch (aiError) {
+      console.error("AI Search Failed:", aiError);
+      return NextResponse.json(
+        { error: "No fee data found in DB, and Live AI Search failed.", details: String(aiError) },
+        { status: 404 }
+      );
+    }
   }
 
   const totals = safeRows.reduce(
@@ -197,6 +242,13 @@ export async function GET(req: Request) {
     rows: safeRows,
     totals,
     total_cost,
+    source: "Supabase"
   });
+}
+
+function collegeInputStr(c: string) {
+  if (c.startsWith("id:")) return "the requested college";
+  if (c.startsWith("name:")) return c.slice(5);
+  return c;
 }
 

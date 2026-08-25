@@ -71,8 +71,67 @@ export async function GET() {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  const res = NextResponse.json({ banks: data ?? [], cached_for_seconds: 3600 });
+  if (!data || data.length === 0) {
+    const apiKey = process.env.GOOGLE_GEMINI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: "No bank data found, and GOOGLE_GEMINI_API_KEY is missing for live search." },
+        { status: 404 }
+      );
+    }
+
+    try {
+      const { GoogleGenAI, Type } = await import("@google/genai");
+      const ai = new GoogleGenAI({ apiKey });
+
+      const prompt = `Search the internet for the exact latest education loan interest rates in India for these 5 major banks: SBI Scholar Loan, Axis Bank Education Loan, HDFC Credila, Canara Bank Vidya Turant, and Punjab National Bank. Find their minimum interest rate, maximum interest rate, standard processing fee (in INR), maximum loan amount (in INR), and standard moratorium months. Return the data as a JSON array matching the schema.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-2.0-flash",
+        contents: prompt,
+        config: {
+          tools: [{ googleSearch: {} }],
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.ARRAY,
+            description: "An array of exactly 5 bank loan rate objects.",
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                id: { type: Type.STRING },
+                bank_name: { type: Type.STRING },
+                min_rate: { type: Type.NUMBER },
+                max_rate: { type: Type.NUMBER },
+                processing_fee: { type: Type.NUMBER },
+                moratorium_months: { type: Type.INTEGER },
+                max_amount: { type: Type.NUMBER },
+              },
+              required: ["id", "bank_name", "min_rate", "max_rate", "processing_fee", "moratorium_months", "max_amount"],
+            }
+          }
+        }
+      });
+
+      const generatedText = response.text;
+      if (!generatedText) throw new Error("No response from AI");
+      const aiBanks = JSON.parse(generatedText);
+
+      const res = NextResponse.json({ banks: aiBanks, cached_for_seconds: 3600, source: "Live AI Search" });
+      res.headers.set("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=60");
+      return res;
+
+    } catch (aiError) {
+      console.error("Bank AI Search Failed:", aiError);
+      return NextResponse.json(
+        { error: "No bank data in DB, and Live AI Search failed.", details: String(aiError) },
+        { status: 404 }
+      );
+    }
+  }
+
+  const res = NextResponse.json({ banks: data ?? [], cached_for_seconds: 3600, source: "Supabase" });
   res.headers.set("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=60");
   return res;
 }
+
 
