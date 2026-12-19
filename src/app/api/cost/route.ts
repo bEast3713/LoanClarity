@@ -97,8 +97,8 @@ export async function GET(req: Request) {
   const courseInput = course.trim();
   const courseNormalized = courseInput.replace(/\s+/g, " ");
 
-  let rows: any[] | null = null;
-  let feeErr: any = null;
+  let rows: FeeRow[] | null = null;
+  let feeErr: { message: string } | null = null;
 
   if (collegeId) {
     async function loadFees(opts: { match: "eq" | "ilike"; value: string }) {
